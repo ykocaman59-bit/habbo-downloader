@@ -1,0 +1,62 @@
+name: Habbo Downloader
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "Calistirilacak komut (gamedata, badges, clothes, furnitures, ...)"
+        required: true
+        default: gamedata
+      domain:
+        description: "Domain (com, com.tr, de, es, fr, it, nl, fi, com.br)"
+        required: true
+        default: com.tr
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "package.json"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Bagimliliklari kur
+        run: npm ci
+
+      - name: Syntax kontrolu
+        run: |
+          for f in $(find src -name '*.js'); do node --check "$f"; done
+
+  download:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Dosyalari indir
+        run: node src/index.js -c "${{ inputs.command }}" -d "${{ inputs.domain }}" -o ./resource
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: habbo-${{ inputs.command }}
+          path: resource
+          if-no-files-found: warn
